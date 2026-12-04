@@ -46,9 +46,23 @@ filter = sshd[mode=aggressive]
 backend = systemd
 maxretry = 3
 banaction = ${banaction}
-bantime = 432000
 findtime = 10800
+# Incremental bans: a first offence (often our own key-scan or host-key
+# mismatch, which mode=aggressive counts) costs 1h; each repeat doubles,
+# capped at 5 weeks, so persistent scanners still end up banned long.
+bantime = 3600
+bantime.increment = true
+bantime.maxtime = 3024000
 ignoreip = 127.0.0.0/8 ::1 ${tailnet}${FAIL2BAN_EXTRA_IGNOREIP:+ ${FAIL2BAN_EXTRA_IGNOREIP}}
+EOF
+
+    # bantime.increment counts past bans from the fail2ban DB, which by default
+    # forgets them after 1 day; keep history at least as long as maxtime.
+    run install -d -m 755 /etc/fail2ban/fail2ban.d
+    write_file /etc/fail2ban/fail2ban.d/cli-boot-kit.local <<EOF
+# Managed by cli-boot-kit/scripts/modules/fail2ban.sh
+[Definition]
+dbpurgeage = 3024000
 EOF
 
     run systemctl enable fail2ban
