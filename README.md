@@ -102,6 +102,7 @@ A profile is the single source of truth for a host. `config/defaults.env` and
 | `profiles/arm-oci.env` | Host-specific example: Ubuntu on OCI, WARP forces `TAILSCALE_NETDEV=enp0s6`. Do not inherit for fresh hosts. |
 | `config/defaults.env` | Fallback defaults beneath the profile. |
 | `config/ssh.env` | Fallback `SSH_PORT` (default `60022`). |
+| `config/local.env` | **Untracked** (gitignored) site-private layer for values this public repo must not hold, e.g. `FAIL2BAN_EXTRA_IGNOREIP` (real public IPs never banned by the sshd jail). Start from `config/local.env.example`. |
 | `config/authorized_keys` | Tracked SSH public-key allowlist. Used only to seed hosts without an existing `~/.ssh/authorized_keys`; existing host keys are never overwritten. |
 | `Brewfile` | Cross-platform CLI tools installed via Homebrew. |
 
@@ -158,7 +159,7 @@ Recommended order and platform behavior:
 | `base-packages.sh` | dnf, `procps-ng gcc gcc-c++ make` | apt, `procps build-essential` | Run first. |
 | `ssh-hardening.sh` | SELinux `ssh_port_t`, firewalld, restart `sshd` | no SELinux, ufw rule, restart `ssh.socket` | Reads `SSH_PORT` from profile + `authorized_keys`. |
 | `firewall.sh` | firewalld baseline | ufw default-deny in/routed, allow `SSH_PORT` then enable | Allows SSH before enabling to avoid lockout. `deny routed` is safe for the exit node (ts-forward precedes ufw) and for userspace proxies (they never traverse FORWARD). |
-| `fail2ban.sh` | `fail2ban-firewalld`, firewalld action | `banaction = ufw` | Optional (`INSTALL_FAIL2BAN`, default on). sshd jail on `SSH_PORT`; ignores tailnet. |
+| `fail2ban.sh` | `fail2ban-firewalld`, firewalld action | `banaction = ufw` | Optional (`INSTALL_FAIL2BAN`, default on). sshd jail on `SSH_PORT`; ignores tailnet plus `FAIL2BAN_EXTRA_IGNOREIP`. |
 | `homebrew.sh` | Linuxbrew as target user | same | After base packages. |
 | `brew-bundle.sh` | `Brewfile` | same | After Homebrew. |
 | `chezmoi.sh` | dnf `chezmoi` if missing | official installer / Homebrew | Applies `CHEZMOI_REPO`. |

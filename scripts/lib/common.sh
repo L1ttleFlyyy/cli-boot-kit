@@ -129,7 +129,7 @@ SSHD_DROPIN="/etc/ssh/sshd_config.d/10-cli-boot-kit.conf"
 # shellcheck disable=SC2034  # consumed by sourcing scripts
 SUDO_NOPASSWD_DROPIN="/etc/sudoers.d/99-cli-boot-kit-nopasswd"
 
-# Every key a profile layer (config/defaults.env, config/ssh.env,
+# Every key a profile layer (config/defaults.env, config/ssh.env, config/local.env,
 # profiles/<name>.env) is allowed to set. lint_profile_keys rejects anything
 # else, so a typo'd toggle (e.g. INSTALL_TAILSCLE=yes) fails fast instead of
 # silently no-oping through both bootstrap and verify — they would otherwise
@@ -139,6 +139,7 @@ KNOWN_PROFILE_KEYS=(
     APPLY_ROUTER_SYSCTL
     CHEZMOI_REPO
     DEFAULT_SHELL
+    FAIL2BAN_EXTRA_IGNOREIP
     INSTALL_CLAUDE
     INSTALL_COCKPIT
     INSTALL_CODEX
@@ -179,8 +180,9 @@ load_defaults() {
 }
 
 # load_profile NAME — establish the host's declared target state.
-# Layered: config/defaults.env + config/ssh.env provide fallback baselines, then
-# profiles/<NAME>.env overlays on top (highest precedence). NAME may be a bare
+# Layered: config/defaults.env + config/ssh.env provide fallback baselines, the
+# untracked config/local.env adds site-private values (e.g. real IPs this public
+# repo must not hold), then profiles/<NAME>.env overlays on top (highest precedence). NAME may be a bare
 # profile name (resolved under profiles/) or an explicit path (contains / or .env).
 # shellcheck disable=SC2034  # PROFILE_NAME/PROFILE_PATH consumed by callers
 load_profile() {
@@ -196,6 +198,11 @@ load_profile() {
         lint_profile_keys "$root/config/ssh.env"
         # shellcheck disable=SC1091
         . "$root/config/ssh.env"
+    fi
+    if [ -r "$root/config/local.env" ]; then
+        lint_profile_keys "$root/config/local.env"
+        # shellcheck disable=SC1091
+        . "$root/config/local.env"
     fi
 
     case "$name" in

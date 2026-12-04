@@ -48,7 +48,7 @@ maxretry = 3
 banaction = ${banaction}
 bantime = 432000
 findtime = 10800
-ignoreip = 127.0.0.0/8 ::1 ${tailnet}
+ignoreip = 127.0.0.0/8 ::1 ${tailnet}${FAIL2BAN_EXTRA_IGNOREIP:+ ${FAIL2BAN_EXTRA_IGNOREIP}}
 EOF
 
     run systemctl enable fail2ban
