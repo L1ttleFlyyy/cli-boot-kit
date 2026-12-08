@@ -128,6 +128,8 @@ home_for_user() {
 SSHD_DROPIN="/etc/ssh/sshd_config.d/10-cli-boot-kit.conf"
 # shellcheck disable=SC2034  # consumed by sourcing scripts
 SUDO_NOPASSWD_DROPIN="/etc/sudoers.d/99-cli-boot-kit-nopasswd"
+# shellcheck disable=SC2034  # consumed by sourcing scripts
+AUTO_UPDATE_BIN="/usr/local/sbin/cli-boot-kit-auto-update"
 
 # Every key a profile layer (config/defaults.env, config/ssh.env, config/local.env,
 # profiles/<name>.env) is allowed to set. lint_profile_keys rejects anything
@@ -137,6 +139,8 @@ SUDO_NOPASSWD_DROPIN="/etc/sudoers.d/99-cli-boot-kit-nopasswd"
 # profile key starts by declaring it here.
 KNOWN_PROFILE_KEYS=(
     APPLY_ROUTER_SYSCTL
+    AUTO_UPDATE
+    AUTO_UPDATE_SCHEDULE
     CHEZMOI_REPO
     DEFAULT_SHELL
     FAIL2BAN_EXTRA_IGNOREIP

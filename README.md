@@ -139,6 +139,7 @@ sudo ./scripts/modules/tailscale.sh ubuntu-gen --dry-run
 sudo ./scripts/modules/podman-quadlet.sh ubuntu-gen --dry-run
 sudo ./scripts/modules/router-sysctl.sh ubuntu-gen --dry-run
 sudo ./scripts/modules/cockpit.sh ubuntu-gen --dry-run
+sudo ./scripts/modules/auto-update.sh ubuntu-gen --dry-run
 ```
 
 `esp-mirror-sync.sh` is the one exception: a host-specific, Fedora-only tool for
@@ -171,6 +172,7 @@ Recommended order and platform behavior:
 | `podman-quadlet.sh` | dnf `podman` + Quadlet | apt `podman` + Quadlet | Optional (`INSTALL_PODMAN_QUADLET`). Toolchain only; deploys no workload. |
 | `router-sysctl.sh` | sysctl (bbr/fq/...) | same | Optional (`APPLY_ROUTER_SYSCTL`). |
 | `cockpit.sh` | no-op (ships by default) | apt from `${codename}-backports` + `cockpit.socket` | Optional (`INSTALL_COCKPIT`). Web console on tcp/9090; no firewall rule (tailnet-only). Adds `cockpit-podman` when `INSTALL_PODMAN_QUADLET=yes` (PCP/metrics is built into cockpit-bridge). |
+| `auto-update.sh` | systemd timer, `dnf upgrade --refresh` | same, `apt-get upgrade` | Optional (`AUTO_UPDATE`, default off). Weekly at `AUTO_UPDATE_SCHEDULE` (default Fri 05:00 PT): OS packages, then the login user's `brew upgrade`, `claude update`, `codex update`, then reboot. See [Weekly auto update](#weekly-auto-update). |
 
 ## Tailscale exit node
 
@@ -258,6 +260,31 @@ So there is no reason to flip `SUDO_NOPASSWD` back to `no` for a host that is
 merely reachable — the exposure is controlled at the firewall, not the sudo
 prompt. It stays `off` in `config/defaults.env` only so that enabling it remains
 an explicit per-host choice; the `ubuntu-gen`/`arm-oci` profiles turn it on.
+
+## Weekly auto update
+
+`AUTO_UPDATE=yes` installs `/usr/local/sbin/cli-boot-kit-auto-update` and a
+`cli-boot-kit-auto-update.timer` (`OnCalendar=$AUTO_UPDATE_SCHEDULE`, default
+`Fri *-*-* 05:00:00 America/Los_Angeles`). Each run:
+
+1. upgrades OS packages (`dnf upgrade --refresh -y` / `apt-get upgrade -y`,
+   keeping locally edited conffiles);
+2. as the login user, updates what no package manager owns: `brew update &&
+   brew upgrade`, `claude update`, `codex update` (each only if installed);
+3. reboots.
+
+Failure policy: an OS-package failure aborts **before** the reboot and leaves
+the unit failed; a user-tool failure is logged and the run continues to the
+reboot. `Persistent=false`, so a host that was off at the slot does not reboot
+right after it next boots.
+
+Hosts that back each other up must not share a slot: `arm-oci` runs at 05:30,
+30 minutes after `ash-oci`.
+
+```bash
+systemctl list-timers cli-boot-kit-auto-update.timer   # next run
+journalctl -u cli-boot-kit-auto-update.service -b -1   # last run (previous boot)
+```
 
 ## Fedora Atomic (Bazzite)
 

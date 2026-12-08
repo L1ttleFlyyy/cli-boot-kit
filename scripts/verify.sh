@@ -368,6 +368,15 @@ main() {
         fi
     fi
 
+    section "Auto update"
+    if [ "${AUTO_UPDATE:-no}" = "yes" ]; then
+        check_cmd "runtime installed: ${AUTO_UPDATE_BIN}" test -x "$AUTO_UPDATE_BIN"
+        check_cmd "cli-boot-kit-auto-update.timer enabled" systemctl is-enabled --quiet cli-boot-kit-auto-update.timer
+        check_cmd "cli-boot-kit-auto-update.timer active" systemctl is-active --quiet cli-boot-kit-auto-update.timer
+    else
+        skip "auto-update" "AUTO_UPDATE != yes"
+    fi
+
     section "Timezone"
     if command -v timedatectl >/dev/null 2>&1; then
         local current_tz
