@@ -76,7 +76,7 @@ Specifics learned from real deploys (arm-oci, beelink):
   ip -o route get 8.8.8.8      # what auto-detect would pick
   ls /sys/class/net/           # physical NIC is usually enp*/ens*
   ```
-  (See `arm-oci.env` → `enp0s6`, `beelink.env` → `enp2s0`.)
+  (See `arm-oci.env` → `enp0s6`.)
 - **chezmoi overwrites to the declared state.** bootstrap runs
   `chezmoi init <repo> --apply --force`. If the host has local edits to managed
   dotfiles you want to keep, run `chezmoi diff` and resolve them first.
@@ -98,7 +98,6 @@ A profile is the single source of truth for a host. `config/defaults.env` and
 | `profiles/<name>.env` | **Per-host target state**: timezone, `SSH_PORT`, shell, chezmoi repo, trusted tailnet CIDR, dev-tool + optional-module toggles. Required argument to every script. |
 | `profiles/ubuntu-gen.env` | Generic Ubuntu 24.04 baseline (from arm-oci). |
 | `profiles/fedora-gen.env` | Generic Fedora 44 baseline. Copy this for a new Fedora host. |
-| `profiles/beelink.env` | Host-specific example: a customized Fedora box (WARP policy routing forces `TAILSCALE_NETDEV=enp2s0`). Do not inherit for fresh hosts. |
 | `profiles/arm-oci.env` | Host-specific example: Ubuntu on OCI, WARP forces `TAILSCALE_NETDEV=enp0s6`. Do not inherit for fresh hosts. |
 | `config/defaults.env` | Fallback defaults beneath the profile. |
 | `config/ssh.env` | Fallback `SSH_PORT` (default `60022`). |
