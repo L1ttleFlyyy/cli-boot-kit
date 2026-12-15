@@ -130,6 +130,7 @@ SSHD_DROPIN="/etc/ssh/sshd_config.d/10-cli-boot-kit.conf"
 SUDO_NOPASSWD_DROPIN="/etc/sudoers.d/99-cli-boot-kit-nopasswd"
 # shellcheck disable=SC2034  # consumed by sourcing scripts
 AUTO_UPDATE_BIN="/usr/local/sbin/cli-boot-kit-auto-update"
+EGRESS_NO_PROXY="localhost,127.0.0.1,::1"
 
 # Every key a profile layer (config/defaults.env, config/ssh.env, config/local.env,
 # profiles/<name>.env) is allowed to set. lint_profile_keys rejects anything
@@ -142,7 +143,9 @@ KNOWN_PROFILE_KEYS=(
     AUTO_UPDATE
     AUTO_UPDATE_SCHEDULE
     CHEZMOI_REPO
+    EGRESS_PROXY
     FAIL2BAN_EXTRA_IGNOREIP
+    HOST_NAME
     INSTALL_CLAUDE
     INSTALL_CODEX
     INSTALL_FAIL2BAN
@@ -219,6 +222,13 @@ load_profile() {
     . "$path"
     PROFILE_NAME="$name"
     PROFILE_PATH="$path"
+
+    # The kit's own downloads go through the declared egress proxy too.
+    if [ -n "${EGRESS_PROXY:-}" ]; then
+        export http_proxy="$EGRESS_PROXY" https_proxy="$EGRESS_PROXY"
+        export HTTP_PROXY="$EGRESS_PROXY" HTTPS_PROXY="$EGRESS_PROXY"
+        export no_proxy="$EGRESS_NO_PROXY" NO_PROXY="$EGRESS_NO_PROXY"
+    fi
 }
 
 # parse_runtime_args "$@" — populate PROFILE and DRY_RUN from the uniform

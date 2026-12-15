@@ -228,9 +228,9 @@ main() {
         fail "login shell is bash (found: ${login_shell:-none})"
     fi
     if grep -q 'bashrc\.d' "$(home_for_user "$user")/.bashrc" 2>/dev/null; then
-        pass "~/.bashrc loads ~/.bashrc.d (zsh handoff)"
+        pass ".bashrc loads .bashrc.d (zsh handoff)"
     else
-        fail "~/.bashrc loads ~/.bashrc.d (zsh handoff)"
+        fail ".bashrc loads .bashrc.d (zsh handoff)"
     fi
     if as_user "$user" "command -v brew"; then
         pass "Homebrew available for ${user}"
@@ -345,6 +345,31 @@ main() {
         check_cmd "cli-boot-kit-auto-update.timer active" systemctl is-active --quiet cli-boot-kit-auto-update.timer
     else
         skip "auto-update" "AUTO_UPDATE != yes"
+    fi
+
+    section "Identity & egress"
+    if [ -n "${HOST_NAME:-}" ]; then
+        if [ "$(hostname)" = "$HOST_NAME" ]; then
+            pass "hostname is $HOST_NAME"
+        else
+            fail "hostname is $HOST_NAME (found: $(hostname))"
+        fi
+    else
+        skip "hostname" "HOST_NAME empty"
+    fi
+    if [ -n "${EGRESS_PROXY:-}" ]; then
+        if grep -qxF "https_proxy=$EGRESS_PROXY" /etc/environment; then
+            pass "egress proxy $EGRESS_PROXY in /etc/environment"
+        else
+            fail "egress proxy $EGRESS_PROXY in /etc/environment"
+        fi
+        if curl -fsS -o /dev/null -m 15 https://raw.githubusercontent.com/twpayne/chezmoi/master/README.md; then
+            pass "GitHub raw reachable through the egress proxy"
+        else
+            fail "GitHub raw reachable through the egress proxy"
+        fi
+    else
+        skip "egress proxy" "EGRESS_PROXY empty"
     fi
 
     section "Timezone"

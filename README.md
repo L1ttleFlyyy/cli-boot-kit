@@ -97,9 +97,10 @@ A profile is the single source of truth for a host. `config/defaults.env` and
 
 | File | Purpose |
 | --- | --- |
-| `profiles/<name>.env` | **Per-host target state**: timezone, `SSH_PORT`, shell, chezmoi repo, trusted tailnet CIDR, dev-tool + optional-module toggles. Required argument to every script. |
+| `profiles/<name>.env` | **Per-host target state**: hostname (`HOST_NAME`, optional; also pins it against cloud-init), timezone, `SSH_PORT`, egress proxy (`EGRESS_PROXY`, optional), chezmoi repo, trusted tailnet CIDR, dev-tool + optional-module toggles. Required argument to every script. |
 | `profiles/ubuntu-gen.env` | Generic Ubuntu 24.04 baseline (from arm-oci). |
 | `profiles/fedora-gen.env` | Generic Fedora 44 baseline. Copy this for a new Fedora host. |
+| `profiles/aliyun.env` | Host-specific: Alibaba Cloud ECS in mainland China. Sets `HOST_NAME` and `EGRESS_PROXY` (downloads through the host's own xray client); no Tailscale/Podman. |
 | `profiles/arm-oci.env` | Host-specific example: Ubuntu on OCI, WARP forces `TAILSCALE_NETDEV=enp0s6`. Do not inherit for fresh hosts. |
 | `config/defaults.env` | Fallback defaults beneath the profile. |
 | `config/ssh.env` | Fallback `SSH_PORT` (default `60022`). |
@@ -125,6 +126,7 @@ declaring it there.
 Every module runs standalone with the same `<profile> [--dry-run]` signature:
 
 ```bash
+sudo ./scripts/modules/egress-proxy.sh ubuntu-gen --dry-run
 sudo ./scripts/modules/base-packages.sh ubuntu-gen --dry-run
 sudo ./scripts/modules/ssh-hardening.sh ubuntu-gen --dry-run
 sudo ./scripts/modules/firewall.sh ubuntu-gen --dry-run
@@ -157,7 +159,8 @@ Recommended order and platform behavior:
 
 | Module | Fedora | Debian/Ubuntu | Notes |
 | --- | --- | --- | --- |
-| `base-packages.sh` | dnf, `procps-ng gcc gcc-c++ make` | apt, `procps build-essential` | Run first. |
+| `egress-proxy.sh` | same | same | Runs first. With `EGRESS_PROXY` set, writes the proxy variables to a managed block in `/etc/environment` (pam_env loads it for SSH logins and every `sudo -u <user>`), so Homebrew, chezmoi, git and the weekly auto-update reach out through it; `load_profile` exports it for the kit's own commands. Unset, the block is removed. For hosts that cannot reach GitHub directly; the proxy client is the host's own. |
+| `base-packages.sh` | dnf, `procps-ng gcc gcc-c++ make` | apt, `procps build-essential` | First package step. |
 | `ssh-hardening.sh` | SELinux `ssh_port_t`, firewalld, restart `sshd` | no SELinux, ufw rule, restart `ssh.socket` | Reads `SSH_PORT` from profile + `authorized_keys`. |
 | `firewall.sh` | firewalld baseline | ufw default-deny in/routed, allow `SSH_PORT` then enable | Allows SSH before enabling to avoid lockout. `deny routed` is safe for the exit node (ts-forward precedes ufw) and for userspace proxies (they never traverse FORWARD). |
 | `fail2ban.sh` | `fail2ban-firewalld`, firewalld action | `banaction = ufw` | Optional (`INSTALL_FAIL2BAN`, default on). sshd jail on `SSH_PORT`; ignores tailnet plus `FAIL2BAN_EXTRA_IGNOREIP`. |

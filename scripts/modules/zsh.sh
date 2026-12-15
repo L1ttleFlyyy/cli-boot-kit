@@ -24,7 +24,12 @@ main() {
     load_profile "$PROFILE"
 
     require_command chsh
-    require_command zsh   # base-packages installs it; the handoff needs one
+    # base-packages installs it; the handoff needs one. A dry run has not.
+    if [ "$DRY_RUN" = "yes" ] && ! command -v zsh >/dev/null 2>&1; then
+        warn "zsh not installed yet (base-packages installs it)"
+    else
+        require_command zsh
+    fi
 
     local user home login_shell bashrc
     user="$(target_user)"

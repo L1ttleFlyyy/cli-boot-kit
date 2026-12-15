@@ -15,7 +15,8 @@ STEP_TOTAL=0 # derived from STEPS in main()
 # toggle to yes, otherwise shown as a skipped step). "timezone",
 # "system-update" and "verify" dispatch to local functions.
 STEPS=(
-    timezone
+    identity
+    egress-proxy.sh
     base-packages.sh
     ssh-hardening.sh
     firewall.sh
@@ -79,8 +80,8 @@ run_step() {
     local spec="$1"
 
     case "$spec" in
-        timezone)
-            apply_timezone
+        identity)
+            apply_identity
             ;;
         system-update)
             next_step "system update"
@@ -114,8 +115,21 @@ run_verify() {
     fi
 }
 
-apply_timezone() {
-    next_step "timezone"
+apply_identity() {
+    next_step "identity"
+    if [ -n "${HOST_NAME:-}" ]; then
+        log "Setting hostname to $HOST_NAME"
+        run hostnamectl set-hostname "$HOST_NAME"
+        # 127.0.1.1 is Debian's convention for the host's own name.
+        if ! grep -qE "^127\.0\.1\.1[[:space:]]+${HOST_NAME}([[:space:]]|\$)" /etc/hosts; then
+            run sed -i '/^127\.0\.1\.1[[:space:]]/d' /etc/hosts
+            run sh -c "printf '127.0.1.1 %s\n' '$HOST_NAME' >> /etc/hosts"
+        fi
+        # cloud-init would put the metadata hostname back at the next boot.
+        if [ -d /etc/cloud/cloud.cfg.d ]; then
+            printf 'preserve_hostname: true\n' | write_file /etc/cloud/cloud.cfg.d/99-cli-boot-kit-hostname.cfg
+        fi
+    fi
     local tz="${TIMEZONE:-}"
     if [ -z "$tz" ]; then
         info "TIMEZONE is empty; skipping timezone management."
