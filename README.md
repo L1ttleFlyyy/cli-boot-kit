@@ -164,7 +164,7 @@ Recommended order and platform behavior:
 | `homebrew.sh` | Linuxbrew as target user | same | After base packages. |
 | `brew-bundle.sh` | `Brewfile` | same | After Homebrew. |
 | `chezmoi.sh` | dnf `chezmoi` if missing | official installer / Homebrew | Applies `CHEZMOI_REPO`. |
-| `zsh.sh` | sets login shell | same | After dotfiles. |
+| `zsh.sh` | login shell bash; `~/.bashrc` loads `~/.bashrc.d` | same | After dotfiles. zsh is interactive-only: the dotfiles' `~/.bashrc.d/zsh` hands every interactive bash over to it, so `ssh host cmd`, scripts and agents run in bash. |
 | `bubblewrap.sh` | dnf `bubblewrap` | apt + AppArmor `bwrap-userns-restrict` | Verifies `bwrap`. Codex sandbox dep. |
 | `developer-tools.sh` | official installers | same | Claude Code + Codex into `~/.local`. |
 | `sudo-nopasswd.sh` | same | same | Optional (`SUDO_NOPASSWD`, default off). Validated `/etc/sudoers.d` drop-in granting the login user passwordless sudo. |
@@ -267,8 +267,9 @@ done
 ```
 
 The `Brewfile` installs `zsh` from Homebrew only on ostree hosts, since the
-image ships none. `zsh.sh` is not used there (`chsh` to a Homebrew shell is not
-supported on Bazzite); the terminal profile launches Homebrew's zsh instead.
+image ships none. `zsh.sh` is not used there: bash is already the login shell and
+Fedora's `~/.bashrc` already loads `~/.bashrc.d`, where the dotfiles' handoff to
+Homebrew's zsh lives.
 
 ## Verify
 

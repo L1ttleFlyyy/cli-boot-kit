@@ -92,7 +92,7 @@ main() {
         fail "profile readable: $PROFILE_PATH"
     fi
     local var
-    for var in SSH_PORT TIMEZONE CHEZMOI_REPO DEFAULT_SHELL; do
+    for var in SSH_PORT TIMEZONE CHEZMOI_REPO; do
         if [ -n "${!var:-}" ]; then
             pass "$var set (${!var})"
         else
@@ -221,10 +221,16 @@ main() {
     section "Shell & dotfiles (user: ${user})"
     local login_shell
     login_shell="$(getent passwd "$user" | cut -d: -f7)"
-    if [ "$(basename "${login_shell:-}")" = "${DEFAULT_SHELL}" ]; then
-        pass "login shell is ${DEFAULT_SHELL} (${login_shell})"
+    # zsh is interactive-only: login shell bash, ~/.bashrc.d/zsh hands over.
+    if [ "$(basename "${login_shell:-}")" = "bash" ]; then
+        pass "login shell is bash (${login_shell})"
     else
-        fail "login shell is ${DEFAULT_SHELL} (found: ${login_shell:-none})"
+        fail "login shell is bash (found: ${login_shell:-none})"
+    fi
+    if grep -q 'bashrc\.d' "$(home_for_user "$user")/.bashrc" 2>/dev/null; then
+        pass "~/.bashrc loads ~/.bashrc.d (zsh handoff)"
+    else
+        fail "~/.bashrc loads ~/.bashrc.d (zsh handoff)"
     fi
     if as_user "$user" "command -v brew"; then
         pass "Homebrew available for ${user}"

@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+# zsh as the interactive shell only. The login shell stays bash, so everything
+# non-interactive (`ssh host cmd`, scp, scripts, agents) runs in bash; the
+# dotfiles' ~/.bashrc.d/zsh hands every interactive bash over to zsh. This
+# module makes the login shell bash and makes ~/.bashrc load ~/.bashrc.d
+# (Fedora's skeleton already does; Ubuntu's does not).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -12,46 +17,47 @@ usage() {
 
 parse_runtime_args "$@"
 
-resolve_shell_path() {
-    local shell_name="$1"
-    local candidate
-
-    for candidate in "/usr/bin/$shell_name" "/bin/$shell_name"; do
-        if [ -x "$candidate" ] && grep -qxF "$candidate" /etc/shells; then
-            printf '%s\n' "$candidate"
-            return 0
-        fi
-    done
-
-    command -v "$shell_name"
-}
-
 main() {
     if [ "$DRY_RUN" != "yes" ]; then
         require_root
     fi
     load_profile "$PROFILE"
 
-    local shell_name
-    local shell_path
-    local user
-    shell_name="${DEFAULT_SHELL:-zsh}"
     require_command chsh
-    require_command "$shell_name"
-    shell_path="$(resolve_shell_path "$shell_name")"
-    user="$(target_user)"
+    require_command zsh   # base-packages installs it; the handoff needs one
 
-    if ! grep -qxF "$shell_path" /etc/shells; then
-        log "Adding $shell_path to /etc/shells"
-        if [ "$DRY_RUN" = "yes" ]; then
-            show_command append "$shell_path" to /etc/shells
-        else
-            printf '%s\n' "$shell_path" >> /etc/shells
-        fi
+    local user home login_shell bashrc
+    user="$(target_user)"
+    home="$(home_for_user "$user")"
+    login_shell="$(getent passwd "$user" | cut -d: -f7)"
+
+    if [ "$login_shell" != "/bin/bash" ] && [ "$login_shell" != "/usr/bin/bash" ]; then
+        log "Changing login shell for $user from ${login_shell:-none} to /bin/bash"
+        run chsh -s /bin/bash "$user"
     fi
 
-    log "Changing default shell for $user to $shell_path"
-    run chsh -s "$shell_path" "$user"
+    bashrc="$home/.bashrc"
+    if [ -f "$bashrc" ] && grep -q 'bashrc\.d' "$bashrc"; then
+        log "$bashrc already loads ~/.bashrc.d"
+        return 0
+    fi
+    log "Making $bashrc load ~/.bashrc.d"
+    if [ "$DRY_RUN" = "yes" ]; then
+        show_command_text "append ~/.bashrc.d loader to $bashrc"
+        return 0
+    fi
+    cat >> "$bashrc" <<'BASHRC'
+
+# Added by cli-boot-kit/scripts/modules/zsh.sh: load ~/.bashrc.d (the dotfiles'
+# zsh handoff lives there).
+if [ -d "$HOME/.bashrc.d" ]; then
+    for rc in "$HOME"/.bashrc.d/*; do
+        [ -f "$rc" ] && . "$rc"
+    done
+    unset rc
+fi
+BASHRC
+    chown "$user:" "$bashrc"
 }
 
 main "$@"
