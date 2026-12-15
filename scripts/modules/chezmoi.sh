@@ -75,7 +75,12 @@ main() {
     # --force keeps bootstrap non-interactive: chezmoi otherwise prompts when a
     # target file changed since it last wrote it. The profile-declared dotfiles
     # are the target state, so they win.
+    # On a re-run the source already exists and `chezmoi init` does not pull,
+    # so update it first; init then regenerates the config from the current
+    # template (a stale config misses newer template variables) and applies.
     log "Applying chezmoi dotfiles ($repo) for $user"
+    # shellcheck disable=SC2016  # expanded by the target user's login shell
+    user_login_run "$user" 'src="$(chezmoi source-path)"; if [ -d "$src/.git" ]; then git -C "$src" pull --ff-only; fi'
     user_login_run "$user" "chezmoi init $(printf '%q' "$repo") --apply --force"
 }
 
