@@ -47,3 +47,7 @@ brew "uv"
 # Z shell. Fedora Atomic images (Bazzite) ship no zsh and cannot dnf-install
 # it, so Homebrew provides it there; other hosts use the distro package.
 brew "zsh" if File.exist?("/run/ostree-booted")
+# Runtimes for the admin's own projects on Bazzite hosts (user services such as
+# node-watch run Homebrew's python3 and npm); other hosts use distro packages.
+brew "python" if File.exist?("/run/ostree-booted")
+brew "node" if File.exist?("/run/ostree-booted")
