@@ -11,12 +11,11 @@ usage() {
     echo
     echo "Grants passwordless sudo to the target login user via a validated"
     echo "/etc/sudoers.d drop-in. Intended to pair with setting a login password"
-    echo "(for Cockpit / console PAM auth) so that gaining a password does not"
+    echo "(for console PAM auth) so that gaining a password does not"
     echo "reintroduce sudo prompts."
     echo
     echo "SECURITY MODEL: the security boundary is the firewall, not the"
-    echo "password. Cockpit is tailnet-only (9090 never public) and SSH is"
-    echo "key-only (PasswordAuthentication no), so the login password only serves"
+    echo "password. SSH is key-only (PasswordAuthentication no), so the login password only serves"
     echo "PAM and passwordless sudo does not widen the attack surface. Off by"
     echo "default (SUDO_NOPASSWD=yes to enable) only to keep it an explicit"
     echo "per-host choice, not because reachability warrants a password prompt."
@@ -47,7 +46,7 @@ main() {
     write_file "$DROPIN_TMP" <<EOF
 # Managed by cli-boot-kit/scripts/modules/sudo-nopasswd.sh
 # Passwordless sudo for the target login user. Paired with a real password
-# (set via \`passwd\` for Cockpit/console PAM login) so that gaining a password
+# (set via \`passwd\` for console PAM login) so that gaining a password
 # does not reintroduce sudo prompts. Ordered after 90-cloud-init-users to stay
 # authoritative even if cloud-init rewrites its own drop-in.
 ${user} ALL=(ALL) NOPASSWD:ALL

@@ -30,7 +30,6 @@ STEPS=(
     "tailscale.sh:INSTALL_TAILSCALE:no"
     "podman-quadlet.sh:INSTALL_PODMAN_QUADLET:no"
     "router-sysctl.sh:APPLY_ROUTER_SYSCTL:no"
-    "cockpit.sh:INSTALL_COCKPIT:no"
     "auto-update.sh:AUTO_UPDATE:no"
     system-update
     verify

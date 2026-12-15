@@ -29,8 +29,10 @@ $EDITOR config/authorized_keys
 # one public key per line
 ```
 
-This repository is private, and `config/authorized_keys` is intentionally
-tracked. These are public keys, not private key material. The SSH module uses
+This repository is public, and `config/authorized_keys` is intentionally
+tracked: these are public keys, not private key material, so publishing them
+exposes nothing. Keep site-private values (real IPs) in the untracked
+`config/local.env` instead. The SSH module uses
 the file only to seed a host that does not already have
 `~/.ssh/authorized_keys`; existing host keys are never overwritten or merged.
 The installed target file is written with mode `600`, regardless of the source
@@ -53,7 +55,7 @@ sudo ./scripts/bootstrap.sh ubuntu-gen
 Run via `sudo` from the **target login user** (e.g. the cloud image's default
 `ubuntu`). The bootstrap does not create users; it configures whichever user
 invoked `sudo`. Which optional modules run (fail2ban / passwordless sudo /
-Tailscale / Podman-Quadlet / router sysctl / Cockpit) is declared in the
+Tailscale / Podman-Quadlet / router sysctl / auto update) is declared in the
 profile — there are no interactive toggles.
 The runner shows numbered steps, runs `verify.sh` at the end, and only prompts
 before reboot. Set `NO_COLOR=1` for plain output.
@@ -137,7 +139,6 @@ sudo ./scripts/modules/sudo-nopasswd.sh ubuntu-gen --dry-run
 sudo ./scripts/modules/tailscale.sh ubuntu-gen --dry-run
 sudo ./scripts/modules/podman-quadlet.sh ubuntu-gen --dry-run
 sudo ./scripts/modules/router-sysctl.sh ubuntu-gen --dry-run
-sudo ./scripts/modules/cockpit.sh ubuntu-gen --dry-run
 sudo ./scripts/modules/auto-update.sh ubuntu-gen --dry-run
 ```
 
@@ -170,7 +171,6 @@ Recommended order and platform behavior:
 | `tailscale.sh` | official installer + `ethtool` | same | Optional (`INSTALL_TAILSCALE`). Installs but leaves node unauthenticated. |
 | `podman-quadlet.sh` | dnf `podman` + Quadlet | apt `podman` + Quadlet | Optional (`INSTALL_PODMAN_QUADLET`). Toolchain only; deploys no workload. |
 | `router-sysctl.sh` | sysctl (bbr/fq/...) | same | Optional (`APPLY_ROUTER_SYSCTL`). |
-| `cockpit.sh` | no-op (ships by default) | apt from `${codename}-backports` + `cockpit.socket` | Optional (`INSTALL_COCKPIT`). Web console on tcp/9090; no firewall rule (tailnet-only). Adds `cockpit-podman` when `INSTALL_PODMAN_QUADLET=yes` (PCP/metrics is built into cockpit-bridge). |
 | `auto-update.sh` | systemd timer, `dnf upgrade --refresh` | same, `apt-get upgrade` | Optional (`AUTO_UPDATE`, default off). Weekly at `AUTO_UPDATE_SCHEDULE` (default Fri 05:00 PT): OS packages, then the login user's `brew upgrade`, `claude update`, `codex update`, then reboot. See [Weekly auto update](#weekly-auto-update). |
 
 ## Tailscale exit node
@@ -199,42 +199,11 @@ sudo tailscale up --advertise-exit-node
 Then approve the exit node in the Tailscale admin console (Machines → this host →
 route settings → enable "Use as exit node").
 
-## Cockpit web console
-
-`INSTALL_COCKPIT=yes` installs the [Cockpit](https://cockpit-project.org/) web
-console and enables `cockpit.socket`. It targets Debian/Ubuntu, where Cockpit is
-pulled from the distro's **backports pocket** (`apt install -t
-${VERSION_CODENAME}-backports cockpit`) — a much newer release than the base
-pocket. The pocket is enabled by default on Ubuntu. On **Fedora** the module is
-a deliberate no-op, since Fedora Server ships Cockpit by default.
-
-When the host also runs the Podman/Quadlet toolchain
-(`INSTALL_PODMAN_QUADLET=yes`) it adds **`cockpit-podman`** — the container UI —
-and enables `podman.socket` so the page works on first load. Quadlet-managed
-containers appear there for inspection, but their lifecycle stays owned by
-systemd. The Metrics/PCP integration is built into `cockpit-bridge` (Cockpit
-236+, which `Conflicts` with the obsolete standalone `cockpit-pcp`), so the kit
-does not install that package; for long-term history graphs, install the `pcp`
-daemon separately.
-
-The module **opens no firewall port**. Cockpit listens on `tcp/9090`, and the
-public path to it is protected by **two independent locks plus the password**:
-on cloud hosts, `ufw` default-deny *and* the provider's security list (OCI)
-would both have to be opened; on home hosts, the upstream router does not
-port-forward 9090. Even then, Cockpit still requires the account password
-(PAM). Reachability comes from trusted networks only: Tailscale's own
-`ts-input` iptables chain accepts traffic arriving on `tailscale0` ahead of
-the `ufw` chains, so tailnet peers reach `9090` without any explicit rule —
-access it at `https://<tailnet-ip-or-name>:9090`. On Fedora hosts sitting on a
-trusted LAN (beelink), the default firewalld zone admitting the `cockpit`
-service is deliberate: the LAN is inside the boundary there. `verify.sh`
-asserts that no `ufw` rule ever names 9090.
-
 ## Passwordless sudo
 
 `SUDO_NOPASSWD=yes` installs a validated `/etc/sudoers.d/99-cli-boot-kit-nopasswd`
 drop-in granting the target login user `NOPASSWD:ALL`. It exists to **pair with a
-login password**: Cockpit and console login authenticate the account through PAM,
+login password**: console login authenticates the account through PAM,
 which a locked/passwordless cloud account cannot satisfy — but once you run
 `sudo passwd <user>`, `sudo` would start prompting. This module keeps `sudo`
 prompt-free after that. The drop-in is written to a dotted temp name (ignored by
@@ -245,12 +214,8 @@ activated.
 **Security model:** the account password is *not* the security boundary here —
 the firewall is. What protects these hosts is reachability, not passwords:
 
-- The management panel (Cockpit, `tcp/9090`) is **never opened publicly** —
-  two independent locks (`ufw` default-deny *and* the cloud security list /
-  home router) sit on the public path, and the PAM password is still required
-  behind them. Only trusted networks (tailnet; the LAN on home hosts) reach it.
 - SSH is **always key-only** (`PasswordAuthentication no`); password login is
-  never enabled. The login password therefore only serves Cockpit/console PAM.
+  never enabled. The login password therefore only serves console PAM.
 
 Given that, passwordless sudo does **not** widen the attack surface: reaching the
 host at all already requires the SSH key or tailnet access, and re-prompting for
@@ -324,10 +289,9 @@ reported as `[SKIP]` when run without it.
 Durable design rules for anyone extending the kit:
 
 - **The firewall is the security boundary, not passwords.** Management surfaces
-  are protected by reachability: Cockpit (`tcp/9090`) is never opened publicly
-  and is reachable only from trusted networks (the tailnet; on home hosts also
-  the LAN), and SSH is always key-only (`PasswordAuthentication no`). Account passwords exist only for PAM
-  (Cockpit/console), not as the thing keeping the host safe — which is why
+  are protected by reachability: nothing but SSH is opened publicly, and SSH is
+  always key-only (`PasswordAuthentication no`). Account passwords exist only for
+  PAM (console), not as the thing keeping the host safe — which is why
   passwordless sudo is an accepted setting on these hosts rather than a
   regression.
 - **Declarative.** A profile is a host's single source of truth; scripts converge

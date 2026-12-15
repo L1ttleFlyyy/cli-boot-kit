@@ -332,42 +332,6 @@ main() {
         skip "router-sysctl" "APPLY_ROUTER_SYSCTL != yes"
     fi
 
-    section "Cockpit"
-    if [ "${INSTALL_COCKPIT:-no}" != "yes" ]; then
-        skip "cockpit" "INSTALL_COCKPIT != yes"
-    elif is_fedora; then
-        skip "cockpit" "Fedora ships Cockpit by default; not managed here"
-    else
-        check_cmd "cockpit.socket active" systemctl is-active --quiet cockpit.socket
-        if command -v ss >/dev/null 2>&1; then
-            if ss -H -tln 'sport = :9090' 2>/dev/null | grep -q .; then
-                pass "listening on tcp/9090"
-            else
-                fail "listening on tcp/9090"
-            fi
-        else
-            skip "listening on tcp/9090" "ss not available"
-        fi
-        # 9090 must stay invisible from the public interface: no ufw rule ever
-        # names it (the cloud security list is the independent second lock).
-        # Tailnet reachability comes from ts-input, not from an open port.
-        if is_root && command -v ufw >/dev/null 2>&1; then
-            if ufw status 2>/dev/null | grep -q "9090"; then
-                fail "no ufw rule for tcp/9090 (Cockpit stays tailnet-only)"
-            else
-                pass "no ufw rule for tcp/9090 (Cockpit stays tailnet-only)"
-            fi
-        else
-            skip "no ufw rule for tcp/9090" "needs root and ufw"
-        fi
-        if [ "${INSTALL_PODMAN_QUADLET:-no}" = "yes" ]; then
-            check_cmd "cockpit-podman installed" dpkg -s cockpit-podman
-            check_cmd "podman.socket active" systemctl is-active --quiet podman.socket
-        else
-            skip "cockpit-podman" "INSTALL_PODMAN_QUADLET != yes"
-        fi
-    fi
-
     section "Auto update"
     if [ "${AUTO_UPDATE:-no}" = "yes" ]; then
         check_cmd "runtime installed: ${AUTO_UPDATE_BIN}" test -x "$AUTO_UPDATE_BIN"
