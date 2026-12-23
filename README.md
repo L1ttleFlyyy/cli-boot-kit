@@ -100,6 +100,7 @@ A profile is the single source of truth for a host. `config/defaults.env` and
 | `profiles/<name>.env` | **Per-host target state**: hostname (`HOST_NAME`, optional; also pins it against cloud-init), timezone, `SSH_PORT`, egress proxy (`EGRESS_PROXY`, optional), chezmoi repo, trusted tailnet CIDR, dev-tool + optional-module toggles. Required argument to every script. |
 | `profiles/ubuntu-gen.env` | Generic Ubuntu 24.04 baseline (from arm-oci). |
 | `profiles/fedora-gen.env` | Generic Fedora 44 baseline. Copy this for a new Fedora host. |
+| `profiles/hs-oci.env` | Host-specific: the Headscale control server, kept minimal: no AI CLIs, Tailscale or Podman. Docker is installed by the private `headscale-bundle` repo. |
 | `profiles/aliyun.env` | Host-specific: Alibaba Cloud ECS in mainland China. Sets `HOST_NAME` and `EGRESS_PROXY` (downloads through the host's own xray client); no Tailscale/Podman. |
 | `profiles/arm-oci.env` | Host-specific example: Ubuntu on OCI, WARP forces `TAILSCALE_NETDEV=enp0s6`. Do not inherit for fresh hosts. |
 | `config/defaults.env` | Fallback defaults beneath the profile. |
@@ -245,8 +246,8 @@ the unit failed; a user-tool failure is logged and the run continues to the
 reboot. `Persistent=false`, so a host that was off at the slot does not reboot
 right after it next boots.
 
-Hosts that back each other up must not share a slot: `arm-oci` runs at 05:30,
-30 minutes after `ash-oci`.
+Hosts that back each other up must not share a slot: `arm-oci` runs
+30 minutes after `ash-oci`. The schedule of each host is in its profile.
 
 ```bash
 systemctl list-timers cli-boot-kit-auto-update.timer   # next run

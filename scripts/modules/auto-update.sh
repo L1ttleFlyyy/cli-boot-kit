@@ -46,6 +46,13 @@ Environment=AUTO_UPDATE_USER=${user}
 ExecStart=${AUTO_UPDATE_BIN}
 UNIT
 
+    # Stop a running timer first. systemd computes the next run from when the
+    # timer was started, so a new schedule loaded in place fires at once (and
+    # reboots) if its slot has passed since then.
+    if systemctl is-active --quiet cli-boot-kit-auto-update.timer; then
+        run systemctl stop cli-boot-kit-auto-update.timer
+    fi
+
     # Persistent=false: a host that was off at the slot must not reboot itself
     # right after the next boot.
     write_file /etc/systemd/system/cli-boot-kit-auto-update.timer <<UNIT
