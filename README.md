@@ -97,7 +97,7 @@ A profile is the single source of truth for a host. `config/defaults.env` and
 | File | Purpose |
 | --- | --- |
 | `profiles/<name>.env` | **Per-host target state**: hostname (`HOST_NAME`, optional; also pins it against cloud-init), timezone, `SSH_PORT`, egress proxy (`EGRESS_PROXY`, optional), chezmoi repo, trusted tailnet CIDR, dev-tool + optional-module toggles. Required argument to every script. |
-| `profiles/ubuntu-gen.env` | Generic Ubuntu 24.04 baseline (from arm-oci). |
+| `profiles/ubuntu-gen.env` | Generic Ubuntu 24.04 baseline (from arm-oci). No AI CLIs: servers are managed from elsewhere and run none. |
 | `profiles/fedora-gen.env` | Generic Fedora 44 baseline. Copy this for a new Fedora host. |
 | `profiles/hs-oci.env` | Host-specific: the Headscale control server, kept minimal: no AI CLIs, Tailscale or Podman. Docker is installed by the private `headscale-bundle` repo. |
 | `profiles/aliyun.env` | Host-specific: Alibaba Cloud ECS in mainland China. Sets `HOST_NAME` and `EGRESS_PROXY` (downloads through the host's own xray client); no Tailscale/Podman. |
@@ -174,7 +174,7 @@ Recommended order and platform behavior:
 | `tailscale.sh` | official installer + `ethtool` | same | Optional (`INSTALL_TAILSCALE`). Installs but leaves node unauthenticated. |
 | `podman-quadlet.sh` | dnf `podman` + Quadlet | apt `podman` + Quadlet | Optional (`INSTALL_PODMAN_QUADLET`). Toolchain only; deploys no workload. |
 | `router-sysctl.sh` | sysctl (bbr/fq/...) | same | Optional (`APPLY_ROUTER_SYSCTL`). |
-| `auto-update.sh` | systemd timer, `dnf upgrade --refresh` | same, `apt-get full-upgrade` | Optional (`AUTO_UPDATE`, default off). Weekly at `AUTO_UPDATE_SCHEDULE` (default Fri 05:00 PT): OS packages, then the login user's `brew upgrade`, `claude update`, `codex update`, then reboot. See [Weekly auto update](#weekly-auto-update). |
+| `auto-update.sh` | systemd timer, `dnf upgrade --refresh` | same, `apt-get full-upgrade` | Optional (`AUTO_UPDATE`, default off). Weekly at `AUTO_UPDATE_SCHEDULE` (default Fri 05:00 PT): OS packages, then the login user's `brew upgrade`, `chezmoi update`, `claude update`, `codex update`, then reboot. See [Weekly auto update](#weekly-auto-update). |
 
 ## Tailscale exit node
 
@@ -238,7 +238,9 @@ an explicit per-host choice; the `ubuntu-gen`/`arm-oci` profiles turn it on.
    then `apt-get autoremove -y` for the replaced kernels, keeping locally edited
    conffiles);
 2. as the login user, updates what no package manager owns: `brew update &&
-   brew upgrade`, `claude update`, `codex update` (each only if installed);
+   brew upgrade`, the dotfiles (`chezmoi update --init --no-tty --keep-going`: a
+   dotfile edited on the host is kept and fails the step), `claude update`,
+   `codex update` (each only if installed);
 3. reboots.
 
 Failure policy: an OS-package failure aborts **before** the reboot and leaves

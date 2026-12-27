@@ -3,7 +3,8 @@
 # /usr/local/sbin/cli-boot-kit-auto-update; run weekly by its systemd timer.
 #
 # OS packages first, then the login user's tools that no package manager owns
-# (Homebrew, Claude Code, Codex), then reboot. A failed OS upgrade aborts
+# (Homebrew, then the dotfiles that configure those tools, Claude Code, Codex),
+# then reboot. A failed OS upgrade aborts
 # before the reboot and leaves the unit failed; a failed user-tool update is
 # logged and skipped so one flaky download does not cancel the weekly reboot.
 set -euo pipefail
@@ -40,6 +41,10 @@ user_step() {
 }
 
 user_step "Homebrew" brew 'brew update && brew upgrade'
+# Without --force: a dotfile edited on this host is kept and fails the step
+# (no TTY to ask); --keep-going still applies every other file. --init
+# re-renders the chezmoi config, whose data the templates read.
+user_step "Dotfiles" chezmoi 'chezmoi update --init --no-tty --keep-going'
 user_step "Claude Code" claude 'claude update'
 user_step "Codex CLI" codex 'CODEX_NON_INTERACTIVE=1 codex update'
 
