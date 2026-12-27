@@ -14,13 +14,15 @@ echo "==> OS packages"
 if command -v dnf >/dev/null 2>&1; then
     dnf upgrade --refresh -y
 else
-    # Kit convention: `upgrade`, never `dist-upgrade` (see README runbook).
+    # Kit convention: `full-upgrade`, so new kernel ABI packages come in too, then
+    # `autoremove` for the kernels they replace (see README runbook).
     # confdef/confold keep locally edited conffiles without prompting.
     export DEBIAN_FRONTEND=noninteractive
     apt-get -o DPkg::Lock::Timeout=300 update
     apt-get -o DPkg::Lock::Timeout=300 \
         -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
-        upgrade -y
+        full-upgrade -y
+    apt-get -o DPkg::Lock::Timeout=300 autoremove -y
 fi
 
 # user_step LABEL BIN CMD — run CMD as the login user when BIN is installed.

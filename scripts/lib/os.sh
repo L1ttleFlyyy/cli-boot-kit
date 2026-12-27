@@ -127,7 +127,7 @@ system_upgrade() {
         apt)
             pkg_refresh
             run env DEBIAN_FRONTEND=noninteractive \
-                apt-get -o "DPkg::Lock::Timeout=${APT_LOCK_TIMEOUT}" upgrade -y
+                apt-get -o "DPkg::Lock::Timeout=${APT_LOCK_TIMEOUT}" full-upgrade -y
             ;;
         *)
             die "no supported package manager (dnf/apt-get) found"
