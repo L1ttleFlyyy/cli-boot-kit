@@ -16,11 +16,12 @@ main() {
     if [ "$DRY_RUN" != "yes" ]; then
         require_root
     fi
-    require_supported_os
+    # Atomic hosts too: the runtime runs uupd there instead of dnf/apt.
+    require_supported_os --allow-atomic
     require_command systemctl
     load_profile "$PROFILE"
 
-    local user schedule
+    local user schedule selinux=""
     user="$(target_user)"
     [ "$user" != "root" ] || die "auto-update also updates the login user's tools; run via sudo from the target login user"
     # Explicit zone, so hosts in other local timezones fire at the same instant.
@@ -29,9 +30,17 @@ main() {
     systemd-analyze calendar "$schedule" >/dev/null ||
         die "AUTO_UPDATE_SCHEDULE is not a valid systemd OnCalendar: $schedule"
 
+    # As in uupd.service: bootc relabels the new deployment, which a confined
+    # domain may not do.
+    if is_fedora_atomic; then
+        selinux="SELinuxContext=system_u:unconfined_r:unconfined_t:s0"
+    fi
+
     log "Installing weekly update-and-reboot (user=$user, schedule=$schedule)"
     run install -m 0755 "$SCRIPT_DIR/auto-update/auto-update.runtime.sh" \
         "$AUTO_UPDATE_BIN"
+    # Other repos register their update steps here (README: Weekly auto update).
+    run install -d -m 0755 "$AUTO_UPDATE_HOOKS"
 
     write_file /etc/systemd/system/cli-boot-kit-auto-update.service <<UNIT
 # Managed by cli-boot-kit/scripts/modules/auto-update.sh
@@ -43,7 +52,9 @@ After=network-online.target
 [Service]
 Type=oneshot
 Environment=AUTO_UPDATE_USER=${user}
-ExecStart=${AUTO_UPDATE_BIN}
+${selinux}
+# A host that suspends when idle must not fall asleep mid-update.
+ExecStart=/usr/bin/systemd-inhibit --what=sleep --mode=block --who=cli-boot-kit-auto-update --why="weekly update" ${AUTO_UPDATE_BIN}
 UNIT
 
     # Stop a running timer first. systemd computes the next run from when the
@@ -63,6 +74,7 @@ Description=cli-boot-kit weekly update-and-reboot
 [Timer]
 OnCalendar=${schedule}
 Persistent=false
+WakeSystem=${AUTO_UPDATE_WAKE:-no}
 
 [Install]
 WantedBy=timers.target

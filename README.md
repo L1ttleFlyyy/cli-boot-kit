@@ -174,7 +174,7 @@ Recommended order and platform behavior:
 | `tailscale.sh` | official installer + `ethtool` | same | Optional (`INSTALL_TAILSCALE`). Installs but leaves node unauthenticated. |
 | `podman-quadlet.sh` | dnf `podman` + Quadlet | apt `podman` + Quadlet | Optional (`INSTALL_PODMAN_QUADLET`). Toolchain only; deploys no workload. |
 | `router-sysctl.sh` | sysctl (bbr/fq/...) | same | Optional (`APPLY_ROUTER_SYSCTL`). |
-| `auto-update.sh` | systemd timer, `dnf upgrade --refresh` | same, `apt-get full-upgrade` | Optional (`AUTO_UPDATE`, default off). Weekly at `AUTO_UPDATE_SCHEDULE` (default Fri 05:00 PT): OS packages, then the login user's `brew upgrade`, `chezmoi update`, `claude update`, `codex update`, then reboot. See [Weekly auto update](#weekly-auto-update). |
+| `auto-update.sh` | systemd timer, `dnf upgrade --refresh` | same, `apt-get full-upgrade` | Optional (`AUTO_UPDATE`, default off). Weekly at `AUTO_UPDATE_SCHEDULE` (default Fri 05:00 PT): OS packages, then the login user's `brew upgrade`, `chezmoi update`, `claude update`, `codex update`, then the hooks other repos register, then reboot. Also on Fedora Atomic (uupd). See [Weekly auto update](#weekly-auto-update). |
 
 ## Tailscale exit node
 
@@ -232,28 +232,54 @@ an explicit per-host choice; the `ubuntu-gen`/`arm-oci` profiles turn it on.
 
 `AUTO_UPDATE=yes` installs `/usr/local/sbin/cli-boot-kit-auto-update` and a
 `cli-boot-kit-auto-update.timer` (`OnCalendar=$AUTO_UPDATE_SCHEDULE`, default
-`Fri *-*-* 05:00:00 America/Los_Angeles`). Each run:
+`Fri *-*-* 05:00:00 America/Los_Angeles`). It is the host's only weekly
+updater: everything that updates on the host's maintenance slot runs inside
+this one run, in order. Each run:
 
-1. upgrades OS packages (`dnf upgrade --refresh -y` / `apt-get full-upgrade -y`
-   then `apt-get autoremove -y` for the replaced kernels, keeping locally edited
-   conffiles);
+1. upgrades OS packages: `uupd --disable-module-brew` on Universal Blue images
+   (Bazzite: image staged, Flatpak; the service runs `unconfined_t` like
+   `uupd.service`), else `dnf upgrade --refresh -y` /
+   `apt-get full-upgrade -y` then `apt-get autoremove -y` for the replaced
+   kernels, keeping locally edited conffiles;
 2. as the login user, updates what no package manager owns: `brew update &&
    brew upgrade`, the dotfiles (`chezmoi update --init --no-tty --keep-going`: a
    dotfile edited on the host is kept and fails the step), `claude update`,
    `codex update` (each only if installed);
-3. reboots.
+3. runs the hooks in `/etc/cli-boot-kit/auto-update.d/`, in name order;
+4. reboots; on an rpm-ostree host only when a new image is staged.
 
-Failure policy: an OS-package failure aborts **before** the reboot and leaves
-the unit failed; a user-tool failure is logged and the run continues to the
-reboot. `Persistent=false`, so a host that was off at the slot does not reboot
-right after it next boots.
+One user per host: the login user that ran the module (`sudo` from it).
 
-Hosts that back each other up must not share a slot: `arm-oci` runs
-30 minutes after `ash-oci`. The schedule of each host is in its profile.
+**Hooks** are how other repos put their updates on this run; the kit knows no
+hook by name. A hook is a root-owned executable file in `auto-update.d/`,
+named `NN-name`. It runs as root with no stdin, after steps 1–2, one at a
+time. It must finish in bounded time and must not reboot. The usual hook is
+one line that starts the repo's own oneshot service, which keeps its user,
+timeout and journal: `exec systemctl start my-update.service`. The repo that
+installs a hook turns off its own timer.
+
+Failure policy: an OS-package failure aborts **before** the user tools, hooks
+and reboot, and leaves the unit failed; a user-tool or hook failure is logged
+and the run continues to the reboot. `Persistent=false`, so a host that was off
+at the slot does not reboot right after it next boots. `AUTO_UPDATE_WAKE=yes`
+(timer `WakeSystem=`) wakes a suspended host for the slot, and the run holds a
+sleep inhibitor so it does not suspend midway.
+
+Every run writes `/var/lib/cli-boot-kit/auto-update.last` before it reboots
+(world-readable, for monitoring): a line `start <epoch>`, one line
+`<step> <exit code|skipped>` per step (`os`, `brew`, `dotfiles`, `claude`,
+`codex`, `hook:<file>`), then `end <epoch>`. A run that dies without
+finishing leaves the previous file in place.
+
+Hosts that back each other up must not share a slot: `arm-oci` runs a day
+before `ash-oci`. The schedule of each host is in its profile.
 
 ```bash
 systemctl list-timers cli-boot-kit-auto-update.timer   # next run
 journalctl -u cli-boot-kit-auto-update.service -b -1   # last run (previous boot)
+cat /var/lib/cli-boot-kit/auto-update.last             # last run, per step
+sudo systemctl start cli-boot-kit-auto-update.service  # update now (and reboot)
+sudo cli-boot-kit-auto-update --no-reboot              # update now, no reboot
 ```
 
 ## Fedora Atomic (Bazzite)
@@ -261,8 +287,9 @@ journalctl -u cli-boot-kit-auto-update.service -b -1   # last run (previous boot
 Fedora Atomic images (Bazzite, Kinoite and other uBlue images: rpm-ostree,
 `ID_LIKE=fedora`, `/run/ostree-booted`) have no dnf package flow, so only the
 **user-level modules** support them: `homebrew.sh`, `brew-bundle.sh`,
-`chezmoi.sh`, `developer-tools.sh`. `bootstrap.sh`, `verify.sh` and the system
-modules keep rejecting these hosts. System configuration for such a host belongs
+`chezmoi.sh`, `developer-tools.sh`, plus `auto-update.sh` (run with `sudo`).
+`bootstrap.sh`, `verify.sh` and the other system modules keep rejecting these
+hosts. System configuration for such a host belongs
 in its own repo, which vendors this kit and calls the four modules with the
 `bazzite` profile:
 

@@ -130,6 +130,8 @@ SSHD_DROPIN="/etc/ssh/sshd_config.d/10-cli-boot-kit.conf"
 SUDO_NOPASSWD_DROPIN="/etc/sudoers.d/99-cli-boot-kit-nopasswd"
 # shellcheck disable=SC2034  # consumed by sourcing scripts
 AUTO_UPDATE_BIN="/usr/local/sbin/cli-boot-kit-auto-update"
+# shellcheck disable=SC2034  # consumed by sourcing scripts
+AUTO_UPDATE_HOOKS="/etc/cli-boot-kit/auto-update.d"
 EGRESS_NO_PROXY="localhost,127.0.0.1,::1"
 
 # Every key a profile layer (config/defaults.env, config/ssh.env, config/local.env,
@@ -142,6 +144,7 @@ KNOWN_PROFILE_KEYS=(
     APPLY_ROUTER_SYSCTL
     AUTO_UPDATE
     AUTO_UPDATE_SCHEDULE
+    AUTO_UPDATE_WAKE
     CHEZMOI_REPO
     EGRESS_PROXY
     FAIL2BAN_EXTRA_IGNOREIP

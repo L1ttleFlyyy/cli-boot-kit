@@ -341,6 +341,7 @@ main() {
     section "Auto update"
     if [ "${AUTO_UPDATE:-no}" = "yes" ]; then
         check_cmd "runtime installed: ${AUTO_UPDATE_BIN}" test -x "$AUTO_UPDATE_BIN"
+        check_cmd "hook directory: ${AUTO_UPDATE_HOOKS}" test -d "$AUTO_UPDATE_HOOKS"
         check_cmd "cli-boot-kit-auto-update.timer enabled" systemctl is-enabled --quiet cli-boot-kit-auto-update.timer
         check_cmd "cli-boot-kit-auto-update.timer active" systemctl is-active --quiet cli-boot-kit-auto-update.timer
     else
