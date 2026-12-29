@@ -53,6 +53,10 @@ After=network-online.target
 Type=oneshot
 Environment=AUTO_UPDATE_USER=${user}
 ${selinux}
+# Woken by the timer, the run can start before logind has finished the suspend it
+# woke from, and logind refuses inhibitors until then (its PreparingForSleep):
+# wait for that, at most a minute; "-": then try the inhibitor regardless.
+ExecStartPre=-/usr/bin/timeout 60 /bin/sh -c 'while busctl get-property org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager PreparingForSleep | grep -q true; do sleep 1; done'
 # A host that suspends when idle must not fall asleep mid-update.
 ExecStart=/usr/bin/systemd-inhibit --what=sleep --mode=block --who=cli-boot-kit-auto-update --why="weekly update" ${AUTO_UPDATE_BIN}
 UNIT

@@ -263,7 +263,9 @@ and reboot, and leaves the unit failed; a user-tool or hook failure is logged
 and the run continues to the reboot. `Persistent=false`, so a host that was off
 at the slot does not reboot right after it next boots. `AUTO_UPDATE_WAKE=yes`
 (timer `WakeSystem=`) wakes a suspended host for the slot, and the run holds a
-sleep inhibitor so it does not suspend midway.
+sleep inhibitor so it does not suspend midway. logind refuses inhibitors until
+it has finished the suspend the timer woke the host from, so the unit first
+waits for that (at most a minute).
 
 Every run writes `/var/lib/cli-boot-kit/auto-update.last` before it reboots
 (world-readable, for monitoring): a line `start <epoch>`, one line
