@@ -39,10 +39,7 @@ main() {
 setup_ufw() {
     local ssh_port="$1"
 
-    if ! command -v ufw >/dev/null 2>&1; then
-        log "Installing ufw"
-        pkg_install ufw
-    fi
+    ensure_ufw
 
     log "Configuring ufw default policy"
     run ufw default deny incoming

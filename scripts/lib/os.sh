@@ -162,6 +162,24 @@ firewalld_active() {
     [ "${DRY_RUN:-no}" = "yes" ] || systemctl is-active --quiet firewalld
 }
 
+# ensure_ufw — install ufw if missing. Some cloud images ship
+# iptables-persistent instead (OCI's Ubuntu 26.04): apt removes it, because ufw
+# Breaks it, but the rules it loaded at boot stay in the kernel until reboot, and
+# their catch-all REJECT shadows every port ufw opens (SSH on its new port would
+# lock us out). Delete only those rules: a full flush would also drop what Docker
+# or Tailscale inserted on a re-run.
+ensure_ufw() {
+    command -v ufw >/dev/null 2>&1 && return 0
+    log "Installing ufw"
+    pkg_install ufw
+    local chain
+    for chain in INPUT FORWARD; do
+        if iptables -C "$chain" -j REJECT --reject-with icmp-host-prohibited 2>/dev/null; then
+            run iptables -D "$chain" -j REJECT --reject-with icmp-host-prohibited
+        fi
+    done
+}
+
 # firewall_allow_port PORT [PROTO]
 firewall_allow_port() {
     local port="$1"
@@ -177,6 +195,7 @@ firewall_allow_port() {
             fi
             ;;
         ufw)
+            ensure_ufw
             run ufw allow "${port}/${proto}"
             ;;
         *)
@@ -228,6 +247,7 @@ firewall_allow_port_on_netdev() {
             fi
             ;;
         ufw)
+            ensure_ufw
             run ufw allow "${port}/${proto}"
             ;;
         *)

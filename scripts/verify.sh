@@ -166,7 +166,9 @@ main() {
                 else
                     fail "ufw allows ${SSH_PORT}/tcp"
                 fi
-                if ufw status verbose 2>/dev/null | grep -q "deny (routed)"; then
+                # The policy itself: "ufw status" shows "disabled (routed)"
+                # while the kernel does not forward, whatever the policy.
+                if grep -q '^DEFAULT_FORWARD_POLICY="DROP"' /etc/default/ufw 2>/dev/null; then
                     pass "ufw default deny routed"
                 else
                     fail "ufw default deny routed (re-run firewall.sh to converge)"
