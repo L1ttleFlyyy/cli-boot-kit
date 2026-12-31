@@ -174,7 +174,7 @@ Recommended order and platform behavior:
 | `tailscale.sh` | official installer + `ethtool` | same | Optional (`INSTALL_TAILSCALE`). Installs but leaves node unauthenticated. |
 | `podman-quadlet.sh` | dnf `podman` + Quadlet | apt `podman` + Quadlet | Optional (`INSTALL_PODMAN_QUADLET`). Toolchain only; deploys no workload. |
 | `router-sysctl.sh` | sysctl (bbr/fq/...) | same | Optional (`APPLY_ROUTER_SYSCTL`). |
-| `auto-update.sh` | systemd timer, `dnf upgrade --refresh` | same, `apt-get full-upgrade` | Optional (`AUTO_UPDATE`, default off). Weekly at `AUTO_UPDATE_SCHEDULE` (default Fri 05:00 PT): OS packages, then the login user's `brew upgrade`, `chezmoi update`, `claude update`, `codex update`, then the hooks other repos register, then reboot. Also on Fedora Atomic (uupd). See [Weekly auto update](#weekly-auto-update). |
+| `auto-update.sh` | systemd timer, `dnf upgrade --refresh` | same, `apt-get full-upgrade` | Optional (`AUTO_UPDATE`, default off). Weekly at `AUTO_UPDATE_SCHEDULE` (default Fri 05:00 PT): OS packages, then the login user's `brew upgrade` and the tools user's `chezmoi update`, `claude update`, `codex update`, then the hooks other repos register, then reboot. Also on Fedora Atomic (uupd). See [Weekly auto update](#weekly-auto-update). |
 
 ## Tailscale exit node
 
@@ -241,14 +241,17 @@ this one run, in order. Each run:
    `uupd.service`), else `dnf upgrade --refresh -y` /
    `apt-get full-upgrade -y` then `apt-get autoremove -y` for the replaced
    kernels, keeping locally edited conffiles;
-2. as the login user, updates what no package manager owns: `brew update &&
-   brew upgrade`, the dotfiles (`chezmoi update --init --no-tty --keep-going`: a
-   dotfile edited on the host is kept and fails the step), `claude update`,
-   `codex update` (each only if installed);
+2. updates what no package manager owns: as the login user `brew update &&
+   brew upgrade`; as the tools user the dotfiles (`chezmoi update --init
+   --no-tty --keep-going`: a dotfile edited on the host is kept and fails the
+   step), `claude update`, `codex update` (each only if installed);
 3. runs the hooks in `/etc/cli-boot-kit/auto-update.d/`, in name order;
 4. reboots; on an rpm-ostree host only when a new image is staged.
 
-One user per host: the login user that ran the module (`sudo` from it).
+The login user is the one that ran the module (`sudo` from it).
+`AUTO_UPDATE_TOOLS_USER` (default: the login user) names another user for the
+dotfiles and AI CLIs, on a host where the coding agents have their own account
+and the login user's dotfiles are not updated unattended.
 
 **Hooks** are how other repos put their updates on this run; the kit knows no
 hook by name. A hook is a root-owned executable file in `auto-update.d/`,

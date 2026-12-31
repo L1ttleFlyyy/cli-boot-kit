@@ -21,9 +21,11 @@ main() {
     require_command systemctl
     load_profile "$PROFILE"
 
-    local user schedule selinux=""
+    local user tools_user schedule selinux=""
     user="$(target_user)"
     [ "$user" != "root" ] || die "auto-update also updates the login user's tools; run via sudo from the target login user"
+    tools_user="${AUTO_UPDATE_TOOLS_USER:-$user}"
+    id "$tools_user" >/dev/null 2>&1 || die "AUTO_UPDATE_TOOLS_USER is not a user: $tools_user"
     # Explicit zone, so hosts in other local timezones fire at the same instant.
     schedule="${AUTO_UPDATE_SCHEDULE:-Fri *-*-* 05:00:00 America/Los_Angeles}"
     # Reject a malformed OnCalendar before writing it; read-only, so also in dry-run.
@@ -36,7 +38,7 @@ main() {
         selinux="SELinuxContext=system_u:unconfined_r:unconfined_t:s0"
     fi
 
-    log "Installing weekly update-and-reboot (user=$user, schedule=$schedule)"
+    log "Installing weekly update-and-reboot (user=$user, tools user=$tools_user, schedule=$schedule)"
     run install -m 0755 "$SCRIPT_DIR/auto-update/auto-update.runtime.sh" \
         "$AUTO_UPDATE_BIN"
     # Other repos register their update steps here (README: Weekly auto update).
@@ -52,6 +54,7 @@ After=network-online.target
 [Service]
 Type=oneshot
 Environment=AUTO_UPDATE_USER=${user}
+Environment=AUTO_UPDATE_TOOLS_USER=${tools_user}
 ${selinux}
 # Woken by the timer, the run can start before logind has finished the suspend it
 # woke from, and logind refuses inhibitors until then (its PreparingForSleep):

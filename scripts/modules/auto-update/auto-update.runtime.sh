@@ -3,13 +3,14 @@
 # /usr/local/sbin/cli-boot-kit-auto-update; run weekly by its systemd timer, or
 # by hand: `sudo cli-boot-kit-auto-update [--no-reboot]`.
 #
-# Layers bottom up (README: Weekly auto update): OS packages, then the login
-# user's tools that no package manager owns, then the hooks other repos put in
+# Layers bottom up (README: Weekly auto update): OS packages, then the users'
+# tools that no package manager owns, then the hooks other repos put in
 # auto-update.d, then the reboot. Every step's exit code goes to the result
 # file, which monitoring reads.
 set -euo pipefail
 
 user="${AUTO_UPDATE_USER:-${SUDO_USER:?run with sudo, or from cli-boot-kit-auto-update.service}}"
+tools_user="${AUTO_UPDATE_TOOLS_USER:-$user}"
 reboot=yes
 case "${1:-}" in
     "") ;;
@@ -62,10 +63,10 @@ if [ "$rc" -ne 0 ]; then
     exit "$rc"
 fi
 
-# user_step NAME BIN CMD — run CMD as the login user when BIN is installed; a
+# user_step USER NAME BIN CMD — run CMD as USER when BIN is installed for it; a
 # failure is logged and the run goes on.
 user_step() {
-    local name="$1" bin="$2" cmd="$3" rc=0
+    local user="$1" name="$2" bin="$3" cmd="$4" rc=0
     # shellcheck disable=SC2016  # expanded by the user's login shell
     local prelude='export PATH="$HOME/.local/bin:$PATH"; [ -x /home/linuxbrew/.linuxbrew/bin/brew ] && eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"; '
     if ! sudo -H -u "$user" bash -lc "${prelude}command -v $bin" >/dev/null 2>&1; then
@@ -79,13 +80,13 @@ user_step() {
     record "$name" "$rc"
 }
 
-user_step brew brew 'brew update && brew upgrade'
+user_step "$user" brew brew 'brew update && brew upgrade'
 # Without --force: a dotfile edited on this host is kept and fails the step
 # (no TTY to ask); --keep-going still applies every other file. --init
 # re-renders the chezmoi config, whose data the templates read.
-user_step dotfiles chezmoi 'chezmoi update --init --no-tty --keep-going'
-user_step claude claude 'claude update'
-user_step codex codex 'CODEX_NON_INTERACTIVE=1 codex update'
+user_step "$tools_user" dotfiles chezmoi 'chezmoi update --init --no-tty --keep-going'
+user_step "$tools_user" claude claude 'claude update'
+user_step "$tools_user" codex codex 'CODEX_NON_INTERACTIVE=1 codex update'
 
 for hook in "$hooks"/*; do
     [ -x "$hook" ] || continue
