@@ -25,11 +25,16 @@ new port works)** before running the bootstrap, or you can lock yourself out.
 Review the tracked SSH public-key allowlist before running the SSH module:
 
 ```bash
-$EDITOR config/authorized_keys
+$EDITOR config/authorized_keys   # your own devices: every account they reach
+$EDITOR config/agent_keys        # the coding agents' accounts
 # one public key per line
 ```
 
-This repository is public, and `config/authorized_keys` is intentionally
+The two files are two trust levels. A server is seeded with both: the agents
+operate the servers. A host that keeps an admin account apart from its agents'
+(bazzite-kit) gives the admin only `authorized_keys`.
+
+This repository is public, and both key files are intentionally
 tracked: these are public keys, not private key material, so publishing them
 exposes nothing. Keep site-private values (real IPs) in the untracked
 `config/local.env` instead. The SSH module uses
@@ -105,7 +110,8 @@ A profile is the single source of truth for a host. `config/defaults.env` and
 | `config/defaults.env` | Fallback defaults beneath the profile. |
 | `config/ssh.env` | Fallback `SSH_PORT` (default `60022`). |
 | `config/local.env` | **Untracked** (gitignored) site-private layer for values this public repo must not hold, e.g. `FAIL2BAN_EXTRA_IGNOREIP` (real public IPs never banned by the sshd jail). Start from `config/local.env.example`. |
-| `config/authorized_keys` | Tracked SSH public-key allowlist. Used only to seed hosts without an existing `~/.ssh/authorized_keys`; existing host keys are never overwritten. |
+| `config/authorized_keys` | Tracked SSH public-key allowlist: your own devices. Used only to seed hosts without an existing `~/.ssh/authorized_keys`; existing host keys are never overwritten. |
+| `config/agent_keys` | Tracked SSH public keys of the coding agents' accounts; seeded together with `authorized_keys`. |
 | `Brewfile` | Cross-platform CLI tools installed via Homebrew. |
 
 To onboard a new host, copy the closest profile and edit it:

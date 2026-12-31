@@ -25,8 +25,10 @@ main() {
     local group
     local user_home
     local keys_file
+    local agent_keys
     root="$(repo_root)"
     keys_file="$root/config/authorized_keys"
+    agent_keys="$root/config/agent_keys"
 
     load_profile "$PROFILE"
     ssh_port="${SSH_PORT:?SSH_PORT must be set in the profile or config/ssh.env}"
@@ -50,6 +52,10 @@ main() {
         info "$authkeys already exists; leaving it untouched (no overwrite/merge)"
     else
         run install -m 600 -o "$user" -g "$group" "$keys_file" "$authkeys"
+        # The coding agents operate the servers too (README: Before you start).
+        if [ -e "$agent_keys" ]; then
+            run sh -c 'cat "$1" >> "$2"' sh "$agent_keys" "$authkeys"
+        fi
     fi
 
     configure_selinux_port "$ssh_port"
